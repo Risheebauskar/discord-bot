@@ -1,0 +1,8 @@
+version: '3.8'
+
+services:
+  discord-bot:
+    build: .
+    restart: always
+    env_file:
+      - .env

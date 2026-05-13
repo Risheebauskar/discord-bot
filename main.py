@@ -21,7 +21,9 @@ class SupportBot(commands.Bot):
         
         # Load persistent views
         from cogs.panel import SupportPanelView
+        from cogs.tickets import TicketView
         self.add_view(SupportPanelView(self))
+        self.add_view(TicketView())
 
         await self.tree.sync()
         print("Commands synced")

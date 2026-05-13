@@ -55,8 +55,23 @@ class ModActionsView(ui.View):
 
 
 class ReportReasonModal(ui.Modal, title="Report User"):
-    reason = ui.TextInput(label="Reason", placeholder="Why are you reporting them?", style=discord.TextStyle.paragraph, required=True)
-    evidence = ui.TextInput(label="Evidence (Links/Details)", placeholder="Please provide proof (e.g. message links, screenshots)...", style=discord.TextStyle.paragraph, required=True)
+    reason_select = ui.TextInput(
+        label="Common Reason (Optional)", 
+        placeholder="e.g. Rule Violation, Spam, Harassment...", 
+        required=False
+    )
+    details = ui.TextInput(
+        label="Details & Reason", 
+        placeholder="Why are you reporting them? Provide as much detail as possible.", 
+        style=discord.TextStyle.paragraph, 
+        required=True
+    )
+    evidence = ui.TextInput(
+        label="Evidence (Links/Details)", 
+        placeholder="Please provide proof (e.g. message links, screenshots)...", 
+        style=discord.TextStyle.paragraph, 
+        required=True
+    )
 
     def __init__(self, target_user: discord.User):
         super().__init__()
@@ -76,20 +91,22 @@ class ReportReasonModal(ui.Modal, title="Report User"):
             except discord.Forbidden:
                 return await interaction.response.send_message("Report failed: Missing `#mod-logs` and I lack permissions to create it.", ephemeral=True)
 
-        embed = discord.Embed(title="User Report (From Panel)", color=discord.Color.red())
+        main_reason = self.reason_select.value if self.reason_select.value else "General Report"
+        
+        embed = discord.Embed(title=f"User Report: {main_reason}", color=discord.Color.red())
         embed.add_field(name="Reported User", value=f"{self.target_user.mention} (`{self.target_user.id}`)", inline=False)
         embed.add_field(name="Reported By", value=interaction.user.mention, inline=False)
-        embed.add_field(name="Reason", value=self.reason.value, inline=False)
+        embed.add_field(name="Details", value=self.details.value, inline=False)
         embed.add_field(name="Evidence", value=self.evidence.value, inline=False)
         embed.timestamp = interaction.created_at
         
         view = ModActionsView(self.target_user)
         await log_channel.send(embed=embed, view=view)
-        await interaction.response.send_message("Report submitted successfully.", ephemeral=True)
+        await interaction.response.send_message("Thank you for your report. Our staff will review it shortly.", ephemeral=True)
 
 class ReportUserSelect(ui.UserSelect):
     def __init__(self):
-        super().__init__(placeholder="Select the user to report...", min_values=1, max_values=1)
+        super().__init__(placeholder="Search or Select the user to report...", min_values=1, max_values=1)
 
     async def callback(self, interaction: discord.Interaction):
         target_user = self.values[0]
@@ -156,7 +173,7 @@ class SupportPanelView(ui.View):
         # Call the existing logic in TicketSystem
         ticket_cog = self.bot.get_cog("TicketSystem")
         if ticket_cog:
-            await ticket_cog.create_ticket(interaction)
+            await ticket_cog.create_ticket(interaction, ticket_type="support")
         else:
             await interaction.response.send_message("Ticket system error.", ephemeral=True)
 
@@ -171,7 +188,15 @@ class SupportPanelView(ui.View):
 
     @ui.button(label="Report User", style=discord.ButtonStyle.red, custom_id="panel:report", emoji="📢")
     async def report_user(self, interaction: discord.Interaction, button: ui.Button):
-        await interaction.response.send_message("Select the user to report:", view=ReportUserView(), ephemeral=True)
+        # The user wanted report tickets in the report category.
+        # We'll make this button open a report ticket instead of just logging to mod-logs,
+        # or we can keep the modal but have it create a ticket.
+        # Given "report ticket in report", let's make it create a ticket.
+        ticket_cog = self.bot.get_cog("TicketSystem")
+        if ticket_cog:
+            await ticket_cog.create_ticket(interaction, ticket_type="report")
+        else:
+            await interaction.response.send_message("Ticket system error.", ephemeral=True)
 
     @ui.button(label="Suggestion", style=discord.ButtonStyle.grey, custom_id="panel:suggest", emoji="💡")
     async def make_suggestion(self, interaction: discord.Interaction, button: ui.Button):
